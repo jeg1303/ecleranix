@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  @keyframes slide-in {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  .animate-slide-in {
+    animation: slide-in 0.3s ease-out;
+  }
+}
+
+body {
+  @apply bg-slate-100 text-slate-800;
+}
+
+.dark body {
+  @apply bg-slate-900 text-slate-100;
+}
+
+/* Native controls (date/time inputs, selects, scrollbars) follow dark mode. */
+html.dark {
+  color-scheme: dark;
+}
+html:not(.dark) {
+  color-scheme: light;
+}
