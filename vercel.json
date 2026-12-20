@@ -1,3 +1,4 @@
+
 {
   "version": 2,
   "builds": [
@@ -7,6 +8,10 @@
       "config": {
         "distDir": "dist"
       }
+    },
+    {
+      "src": "api/index.js",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
@@ -15,14 +20,11 @@
       "dest": "api/index.js"
     },
     {
-      "src": "/(.*)",
-      "dest": "client/dist/$1"
-    }
-  ],
-  "rewrites": [
+      "handle": "filesystem"
+    },
     {
-      "source": "/api/:path*",
-      "destination": "api/index.js"
+      "src": "/(.*)",
+      "dest": "/client/dist/index.html"
     }
   ]
 }
