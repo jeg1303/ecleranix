@@ -1,0 +1,7 @@
+node_modules
+*.log
+.env.local
+.env.development
+server/data/
+tests/
+scripts/reset-db.js

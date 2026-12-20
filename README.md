@@ -2,6 +2,44 @@
 
 Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 
+**No demo data.** The database starts completely empty. A first-run setup page creates the single admin account; the admin then adds employees from the console. Every screen shows a friendly empty state ("No reports yet") until real data is entered.
+
+---
+
+## 🚀 Quick Deploy to Vercel
+
+**[See DEPLOY.md](./DEPLOY.md)** for complete deployment guide.
+
+### One-Click Deploy
+
+1. Push to GitHub
+2. Import to Vercel
+3. Set environment variables (DATABASE_URL, JWT_SECRET)
+4. Deploy!
+
+Your app will be live at `https://your-app.vercel.app` with:
+- ✅ Serverless backend (`/api/*`)
+- ✅ Static React frontend
+- ✅ PostgreSQL on Neon
+- ✅ Auto-deploy on git push
+
+---
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 18 + Vite + Tailwind CSS (dark-mode `class` strategy) + React Router + Recharts |
+| Backend | Node.js 18+ + Express, JWT auth, bcrypt passwords, role-guarded routes |
+| Database (local dev) | SQLite via `better-sqlite3` |
+| Database (production) | **PostgreSQL on Neon** (set `DATABASE_URL` in `.env`) |
+| Documents | `pdfkit` (PDF), `docx` (Word), `pptxgenjs` (PPT), `xlsx`/CSV |
+| Scheduling | `node-cron` nightly absence pass + end-of-day reminders |
+| PWA | Web App Manifest, Service Worker, 192/512/maskable PNG icons, offline fallback page, offline queue with reconnect sync |
+| Deployment | **Vercel-ready** monorepo with serverless API |
+
+---
+
 ## Features
 
 ### Core attendance & reporting
@@ -56,103 +94,44 @@ Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 
 ---
 
-## Tech stack
-
-| Layer | Tech |
-|---|---|
-| Frontend | React 18 + Vite + Tailwind CSS (dark-mode `class` strategy) + React Router + Recharts |
-| Backend | Node.js 18+ + Express, JWT auth, bcrypt passwords, role-guarded routes |
-| Database (local dev) | SQLite via `better-sqlite3` |
-| Database (production) | **PostgreSQL on Neon** (set `DATABASE_URL` in `.env`) |
-| Documents | `pdfkit` (PDF), `docx` (Word), `pptxgenjs` (PPT), `xlsx`/CSV |
-| Scheduling | `node-cron` nightly absence pass + end-of-day reminders |
-| PWA | Web App Manifest, Service Worker, 192/512/maskable PNG icons, offline fallback page, offline queue with reconnect sync |
-
----
-
-## Connecting to Neon PostgreSQL (live data)
-
-1. **Create a Neon project** at [neon.tech](https://neon.tech). It is free for the first project.
-2. In the Neon console go to **Connection Details → Pooled connection** and copy the string; it looks like:
-   ```
-   postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
-   ```
-3. Create `server/.env` from the example and paste the string:
-   ```
-   DATABASE_URL=postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
-   JWT_SECRET=change-me-in-production
-   ```
-4. `npm start` in `server/`. On first boot the server runs `schema.pg.sql` against your Neon database (all `CREATE TABLE IF NOT EXISTS`) so it is idempotent.
-5. Open the app, complete the first-run setup, and all data flows directly into Neon in real-time.
-
-The same code runs against **SQLite locally** when `DATABASE_URL` is unset — no changes needed to switch between the two environments.
-
----
-
 ## Folder structure
 
 ```
 eclearnix/
+├─ vercel.json           # Vercel deployment config
+├─ api/index.js          # Serverless wrapper for Express
 ├─ server/
 │  ├─ package.json
-│  ├─ .env.example             # copy to .env, fill DATABASE_URL for Neon
-│  ├─ data/portal.db           # SQLite only, created at runtime (gitignored)
+│  ├─ .env.example       # copy to .env, fill DATABASE_URL for Neon
+│  ├─ data/portal.db     # SQLite only, created at runtime (gitignored)
 │  └─ src/
-│     ├─ index.js              # Express app + async DB init + cron startup
-│     ├─ config.js             # env-driven: port, JWT, DB url, SSL flags
-│     ├─ db.js                 # Dual-dialect adapter: SQLite (?) <-> PostgreSQL ($n)
-│     │                        # q(), one(), run(), withTransaction(), auditLog()
-│     ├─ schema.sql            # SQLite DDL (AUTOINCREMENT, INTEGER)
-│     ├─ schema.pg.sql         # PostgreSQL DDL (SERIAL, identical structure)
-│     ├─ jobs/nightly.js       # node-cron: ENGINE_CRON + REMINDER_CRON
-│     ├─ middleware/auth.js    # JWT verify + role guard
-│     ├─ routes/
-│     │  ├─ auth.js            # setup, login, me, password-change,
-│     │  │                     # forgot-password, reset-password
-│     │  ├─ reports.js         # timing defaults, submit/edit, own listings,
-│     │  │                     # summaries, warnings, downloads
-│     │  └─ admin.js           # employees CRUD, settings/holidays, dashboard,
-│     │                        # report filter, downloads, audit, engine trigger
-│     ├─ services/
-│     │  ├─ rules.js           # hours / late / extra / status / warning (pure, tested)
-│     │  ├─ settingsService.js # async read/write of office timings + weekly offs
-│     │  ├─ engine.js          # async absence/warning/reminder engine
-│     │  ├─ parser.js          # pasted-text -> work items
-│     │  ├─ reportData.js      # async canonical period datasets for views & exports
-│     │  └─ exporters/         # pdf.js / docx.js / pptx.js / sheets.js
+│     ├─ index.js        # Express app + async DB init + cron startup
+│     ├─ config.js       # env-driven: port, JWT, DB url, SSL flags
+│     ├─ db.js           # Dual-dialect adapter: SQLite (?) <-> PostgreSQL ($n)
+│     ├─ schema.sql      # SQLite DDL (AUTOINCREMENT, INTEGER)
+│     ├─ schema.pg.sql   # PostgreSQL DDL (SERIAL, identical structure)
+│     ├─ jobs/nightly.js # node-cron: ENGINE_CRON + REMINDER_CRON
+│     ├─ middleware/auth.js # JWT verify + role guard
+│     ├─ routes/         # auth, reports, admin, features, feed
+│     ├─ services/       # rules, engine, parser, reportData, exporters
 │     └─ utils/dates.js
 │
 ├─ client/
-│  ├─ index.html               # pre-paint theme script (no flash)
+│  ├─ index.html         # pre-paint theme script (no flash)
+│  ├─ .env.production    # VITE_API_BASE=/api for Vercel
 │  ├─ public/
 │  │  ├─ manifest.webmanifest
-│  │  ├─ sw.js                 # service worker: shell precache, offline fallback
+│  │  ├─ sw.js           # service worker
 │  │  ├─ offline.html
-│  │  └─ icons/                # favicon.svg + 192/512/maskable PNG
-│  ├─ scripts/make-icons.mjs   # regenerate PNGs: npm run icons
+│  │  └─ icons/          # favicon.svg + 192/512/maskable PNG
 │  └─ src/
-│     ├─ api.js                # axios + VITE_API_BASE for hosted deployments
-│     ├─ offline.js            # offline queue + reconnect flush
+│     ├─ api.js          # axios + VITE_API_BASE
+│     ├─ offline.js      # offline queue + reconnect flush
 │     ├─ auth/AuthContext.jsx
-│     ├─ components/           # Layout (sidebar + bottom nav + big logout)
-│     │                        # UI kit (Card, Stat, Badge, ReportCard, …)
-│     └─ pages/
-│        ├─ Setup.jsx          # first-run admin account creation
-│        ├─ Login.jsx          # employee + admin portals, forgot-password link
-│        ├─ ForgotPassword.jsx # 2-step admin recovery via console code
-│        ├─ TodayReport.jsx    # prefilled times, WFH toggle, auto bullets,
-│        │                     # extra-hours reason, live preview, offline queue
-│        ├─ EmployeeHome.jsx   # week at a glance
-│        ├─ MyReports.jsx      # day/week/month/custom + search + 5 download formats
-│        ├─ Profile.jsx        # employee: details, month stats, password, big logout
-│        ├─ AdminDashboard.jsx # statuses, leaderboard, charts, run-engine button
-│        ├─ AllReports.jsx     # filter by employee / status / keyword + team download
-│        ├─ ManageEmployees.jsx
-│        ├─ AdminSettings.jsx  # timings, weekly offs checkboxes, holidays, engine
-│        ├─ AdminProfile.jsx   # admin details, all-controls hub, password, big logout
-│        └─ AuditLog.jsx
+│     ├─ components/     # Layout, Toast, Skeleton, UI kit
+│     └─ pages/          # Setup, Login, TodayReport, Feed, Dashboard, etc.
 │
-└─ README.md
+└─ DEPLOY.md            # Complete Vercel deployment guide
 ```
 
 ---
@@ -162,12 +141,15 @@ eclearnix/
 ### Local development (SQLite)
 
 ```powershell
+# Install all dependencies
+npm run install:all
+
+# Start backend (terminal 1)
 cd server
-npm install
 npm start          # API on http://localhost:4000, creates SQLite automatically
 
-cd client          # second terminal
-npm install
+# Start frontend (terminal 2)
+cd client
 npm run dev        # UI on http://localhost:5173 (proxies /api to :4000)
 ```
 
@@ -175,55 +157,41 @@ First run → open the app → "Create the admin account" banner → `/setup` �
 
 Reset to empty: `cd server && npm run reset-db` then restart.
 
-### Production on Neon
+### Production on Vercel
 
-```powershell
-# server/.env
-PORT=4000
-JWT_SECRET=<a-long-random-secret>
-DATABASE_URL=postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require
+**See [DEPLOY.md](./DEPLOY.md)** for complete step-by-step guide.
 
-# start
-cd server && npm start
-```
-
-The server runs `schema.pg.sql` on startup (idempotent, safe to run repeatedly). The same first-run setup flow creates the admin account directly in Neon.
-
-For the **frontend on a hosted domain** set `VITE_API_BASE` to the API URL before building:
-
-```powershell
-# client/.env.production
-VITE_API_BASE=https://your-api-domain.com/api
-```
-
-Then: `cd client && npm run build` → deploy `client/dist`.
+**Quick summary:**
+1. Create Neon PostgreSQL database (free)
+2. Push to GitHub
+3. Import to Vercel
+4. Set environment variables:
+   - `DATABASE_URL` — Neon pooled connection string
+   - `JWT_SECRET` — random secret (32+ chars)
+   - `CLIENT_URL` — your Vercel app URL
+   - `NODE_ENV=production`
+5. Deploy!
 
 ---
 
-## Accounts (after first-run setup)
+## Environment Variables
 
-| Role | How created | Default password |
-|---|---|---|
-| Admin | `/setup` on first boot | The password you choose |
-| Employee | Admin → Employees → Add | `Welcome@123` (or custom) |
+### Required for Production
 
-Admin can reset any employee password at any time. Employees change their own password from the Profile page. Admin recovers their own password via the two-step console-code flow (see below).
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `DATABASE_URL` | PostgreSQL connection string from Neon | `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require` |
+| `JWT_SECRET` | Random secret for JWT tokens (32+ chars) | `your-super-secret-key-change-in-production` |
+| `CLIENT_URL` | Your Vercel app URL (for CORS) | `https://your-app.vercel.app` |
+| `NODE_ENV` | Environment mode | `production` |
 
----
+### Optional
 
-## Admin forgot-password recovery
-
-No SMTP is configured; recovery works via the server console:
-
-1. Click **"Recover admin access"** on the admin login page (or go to `/admin/forgot`).
-2. Enter the admin email and click **"Send recovery code"**.
-3. On the **server console** (or hosting platform logs) look for a line like:
-   ```
-   [admin-recovery] Recovery code for admin@you.com: 9DC1CE30D2 (valid 30 minutes)
-   ```
-4. Enter the email, the 10-character code, and a new password.
-
-The code is stored hashed and expires in 30 minutes. Wrong-code attempts return 401.
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `PORT` | Server port (local dev only) | `4000` |
+| `ENGINE_CRON` | Nightly engine schedule | `0 2 * * *` (2 AM) |
+| `REMINDER_CRON` | Reminder schedule | `30 17 * * *` (5:30 PM) |
 
 ---
 
@@ -270,31 +238,52 @@ The code is stored hashed and expires in 30 minutes. Wrong-code attempts return 
 
 ---
 
-## Dark mode
+## Accounts (after first-run setup)
 
-Dark mode is implemented with Tailwind's `class` strategy (not `media`). The theme is applied **before the first paint** via an inline script in `index.html`, so there is no flash on hard reload. The toggle in the header persists to `localStorage` (key `wrp_theme`). Native controls (date/time pickers, selects, scrollbars) also follow the mode via `color-scheme: dark | light` on `<html>`.
+| Role | How created | Default password |
+|---|---|---|
+| Admin | `/setup` on first boot | The password you choose |
+| Employee | Admin → Employees → Add | `Welcome@123` (or custom) |
+
+Admin can reset any employee password at any time. Employees change their own password from the Profile page. Admin recovers their own password via the two-step console-code flow.
+
+---
+
+## Admin forgot-password recovery
+
+No SMTP is configured; recovery works via the server console:
+
+1. Click **"Recover admin access"** on the admin login page (or go to `/admin/forgot`).
+2. Enter the admin email and click **"Send recovery code"**.
+3. On the **server console** (or hosting platform logs) look for a line like:
+   ```
+   [admin-recovery] Recovery code for admin@you.com: 9DC1CE30D2 (valid 30 minutes)
+   ```
+4. Enter the email, the 10-character code, and a new password.
+
+The code is stored hashed and expires in 30 minutes.
 
 ---
 
 ## Rules
 
-- Fixed office window set by admin (default 09:00–18:30, 10-minute grace). Login time and logout time fields are **prefilled** from these defaults and shown first on the report form; employees change them to their real times.
+- Fixed office window set by admin (default 09:00–18:30, 10-minute grace). Login time and logout time fields are **prefilled** from these defaults and shown first on the report form.
 - **Late**: login past start + grace → status *Late*.
-- **Absent**: no report on a working day → marked nightly by the engine. The engine never judges days before an employee's creation date or before the earliest report in the system.
+- **Absent**: no report on a working day → marked nightly by the engine.
 - **Extra Hours**: logout past the office end plus WFH window → extra hours shown for confirmation with an optional reason.
 - **WFH**: reported with WFH toggle, no lateness and no extra time → status *WFH*.
 - **Early logout**: flagged on the report and shown in exports.
 - **Weekly offs**: admin-managed checkboxes (default Sat + Sun). The working-day calculation and the engine both respect them.
 - **Warning ladder**: 1st miss → Warning, 2nd → Final Warning, 3rd+ → escalated to admin.
-- **Nightly job** (`ENGINE_CRON`, default 02:00): marks absences, advances the warning ladder, records reminders. Admins can run it on-demand from Settings or Dashboard.
+- **Nightly job** (`ENGINE_CRON`, default 02:00): marks absences, advances the warning ladder, records reminders.
 
 ---
 
 ## Offline (PWA)
 
 - Installable on phones from the browser's "Add to Home Screen" prompt.
-- The service worker caches the app shell so it opens offline. Last-seen API GET responses are served from cache when offline.
-- **Offline report submission**: filling "Today's Report" offline queues the payload in `localStorage`. A badge in the header shows the queue count. On reconnect (or at startup when already online) the queue is flushed automatically. Same-date entries replace each other; validation failures are dropped, network failures stay queued.
+- The service worker caches the app shell so it opens offline.
+- **Offline report submission**: filling "Today's Report" offline queues the payload in `localStorage`. A badge in the header shows the queue count. On reconnect the queue is flushed automatically.
 - Offline fallback page (`/offline.html`) is shown for navigations that miss the cache entirely.
 - Regenerate PNG icons after editing the SVG: `cd client && npm run icons`.
 
@@ -306,18 +295,7 @@ Dark mode is implemented with Tailwind's `class` strategy (not `media`). The the
 cd server && npm test    # 25 node:test cases, all pass
 ```
 
-Covers: office + WFH hour totals, extra-hour computation, 10-minute grace boundary, early-logout flagging, status precedence (Late > Extra Hours > WFH > Present; Absent when unreported), absence classification, warning ladder, working-day calculation with holidays and configurable weekly offs, report-layout date/time formatting, pasted-text parsing, and export-completeness (every work item appears in PDF, PPT, CSV; PPT continuation splits; team dividers; binary document generation for all three formats).
-
----
-
-## Deploying (summary)
-
-| What | How |
-|---|---|
-| API on Render / Railway / Fly | Set `DATABASE_URL`, `JWT_SECRET`, `PORT`. Push `server/`. Run command: `npm start`. |
-| Frontend on Vercel / Netlify | Set `VITE_API_BASE=https://your-api.example.com/api`. Build command: `npm run build`. Publish dir: `client/dist`. |
-| Database | Create a free Neon project, copy the **pooled** connection string into `DATABASE_URL`. |
-| CORS | For cross-origin hosting, set `cors({ origin: 'https://your-frontend.example.com' })` in `server/src/index.js`. |
+Covers: office + WFH hour totals, extra-hour computation, 10-minute grace boundary, early-logout flagging, status precedence, absence classification, warning ladder, working-day calculation with holidays and configurable weekly offs, report-layout date/time formatting, pasted-text parsing, and export-completeness.
 
 ---
 
@@ -325,4 +303,11 @@ Covers: office + WFH hour totals, extra-hour computation, 10-minute grace bounda
 
 - Change `JWT_SECRET` in production. The default dev secret is public.
 - Reminders are logged (`reminders` table + server console). Wire an SMTP/email sender inside `server/src/services/engine.js` when real email is needed.
-- The service worker only registers in production builds (Vite sets `import.meta.env.PROD`). Run `npm run dev` normally; for the full PWA experience run `npm run build && npm run preview`.
+- The service worker only registers in production builds. Run `npm run dev` normally; for the full PWA experience run `npm run build && npm run preview`.
+- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard.
+
+---
+
+## License
+
+MIT

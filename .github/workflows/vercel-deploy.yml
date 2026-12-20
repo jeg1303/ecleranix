@@ -1,0 +1,38 @@
+# Optional: GitHub Actions workflow for Vercel deployment
+# (Vercel auto-deploys from GitHub by default, so this is optional)
+
+name: Vercel Deployment
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          
+      - name: Install dependencies
+        run: |
+          cd client && npm install
+          cd ../server && npm install
+          
+      - name: Run tests
+        run: cd server && npm test
+        
+      - name: Build client
+        run: cd client && npm run build
+        
+      - name: Deploy to Vercel
+        if: github.event_name == 'push'
+        run: |
+          npm i -g vercel
+          vercel --token=${{ secrets.VERCEL_TOKEN }} --prod
