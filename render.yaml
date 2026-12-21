@@ -1,0 +1,36 @@
+# Render Blueprint for the eclearnix backend (Express + Neon PostgreSQL).
+#
+# Applies when creating a service from this repo via Render Blueprints, or
+# when you explicitly run a Blueprint sync. It does not modify an
+# already-running service on its own.
+#
+# The service is a persistent Node process, so the node-cron schedules inside
+# server/src/jobs/nightly.js (nightly absence engine + reminder sweep) run
+# without any external cron configuration.
+services:
+  - type: web
+    name: eclearnix-api
+    runtime: node
+    plan: starter
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      # Neon pooled connection string — set the real value in Render's UI.
+      - key: DATABASE_URL
+        sync: false
+      # Production JWT secret — set the real value in Render's UI.
+      - key: JWT_SECRET
+        sync: false
+      # Comma-separated allowed frontend origins (Netlify site, plus any
+      # Vercel/Cloudflare frontends that call this backend).
+      - key: CLIENT_URL
+        sync: false
+      - key: NODE_ENV
+        value: production
+      # Optional overrides for the cron schedules read by node-cron.
+      - key: ENGINE_CRON
+        value: 0 2 * * *
+      - key: REMINDER_CRON
+        value: 30 17 * * *

@@ -1,38 +1,32 @@
-# Netlify configuration — FULL-STACK deployment of eclearnix.
+# Netlify configuration — FRONTEND-ONLY deployment of eclearnix.
 #
-# Frontend: static SPA from client/dist (published).
-# Backend:  Express app as Netlify Functions under netlify/functions/
-#           (api.mjs serves /api/*; engine.mjs + engine-reminder.mjs run
-#           the cron jobs node-cron would run locally).
+# Topology for this site: React SPA is served here; the Express backend runs
+# as a long-lived Node service on Render (server/ directory) with Neon
+# PostgreSQL. /api/* is reverse-proxied to that backend so the browser keeps
+# using same-origin "/api" (VITE_API_BASE=/api) — no CORS in the browser and
+# no client rebuild environment.
 #
-# Netlify Functions execute on AWS Lambda with a full Node runtime, so the
-# server uses its normal code paths: Neon PostgreSQL over TCP via pg, pdfkit
-# PDF exports. Set the environment variables listed below in the Netlify UI
-# (Site settings → Environment variables) and redeploy:
+# Required Netlify environment variable (Site settings → Environment vars):
+#   API_ORIGIN = https://<your-render-service>.onrender.com
 #
-#   DATABASE_URL = postgresql://...-pooler...neon.tech/neondb?sslmode=require
-#   JWT_SECRET   = <random 32+ chars>
-#   CLIENT_URL   = https://<site>.netlify.app            (optional, CORS;
-#                  defaults are fine when unsure)
+# The Netlify function backend and its scheduled engine functions were
+# REMOVED intentionally for this topology: Render executes node-cron in its
+# persistent Node process, and a second engine executor on Netlify would
+# duplicate nightly runs. Full-stack Netlify guidance is preserved in git
+# history if you ever switch back.
 #
-# Full guide: DEPLOY_NETLIFY.md
+# Full guide: DEPLOY_NETLIFY.md (Netlify frontend + Render backend).
 
 [build]
   command = "npm run build"
   publish = "client/dist"
 
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
 # ─── API routing ─────────────────────────────────────────────────────────────
-# Same-origin /api/* calls are rewritten into the function invocation path;
-# api.mjs maps the prefix back to /api/... before handing the request to the
-# Express app, so every existing route keeps working unchanged. Placed before
-# the SPA fallback so API paths are never swallowed by it.
+# Same-origin /api/* calls are reverse-proxied (status 200) to the Render
+# service. Placed before the SPA fallback so API paths are never swallowed.
 [[redirects]]
   from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
+  to = "$API_ORIGIN/api/:splat"
   status = 200
   force = true
 

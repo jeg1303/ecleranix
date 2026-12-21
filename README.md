@@ -12,26 +12,26 @@ Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 |---|---|---|
 | Vercel | [DEPLOY.md](./DEPLOY.md) | Import repo on vercel.com |
 | Cloudflare Workers | [DEPLOY_CLOUDFLARE.md](./DEPLOY_CLOUDFLARE.md) | `npm run deploy:cf` |
-| Netlify (full stack) | [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md) | Import repo on netlify.com |
+| Netlify (frontend) + Render (backend) | [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md) | Netlify: set `API_ORIGIN`; Render: env checklist inside |
 
-### Netlify (full stack)
+### Netlify (frontend) with the backend on Render
 
-Netlify hosts the React SPA **and** the Express backend: `netlify.toml`
-publishes `client/dist`, routes `/api/*` into the function
-`netlify/functions/api.mjs` (same `createApp()` as Vercel/Cloudflare), and
-two Scheduled Functions run the nightly engine and reminder sweep. Functions
-run on full Node, so PostgreSQL over TCP and pdfkit exports work unchanged.
+Netlify publishes the React SPA and reverse-proxies same-origin `/api/*` to
+the Render Node service, which runs Express with Neon PostgreSQL and executes
+the nightly engine and reminder sweep through in-process node-cron. Setup:
 
-After importing the repo, set environment variables in the Netlify UI —
-**Site settings → Environment variables**:
+1. Netlify UI → Site settings → Environment variables:
 
 ```
-DATABASE_URL = <Neon pooled connection string>
-JWT_SECRET   = <random 32+ chars>
-CLIENT_URL   = https://<site>.netlify.app     # optional; add other frontend URLs comma-separated
+API_ORIGIN = https://<your-render-service>.onrender.com
 ```
 
-**See [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md)** for the full walkthrough.
+2. Render service → Environment: keep `DATABASE_URL` (Neon pooled),
+   `JWT_SECRET`; set `CLIENT_URL` to the Netlify site URL (comma-separated
+   with any other frontend origins calling this backend).
+
+**See [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md)** for the full walkthrough,
+verification steps and troubleshooting.
 
 
 ### Vercel
@@ -71,7 +71,7 @@ the same Express app. Nightly jobs run through Cloudflare Cron Triggers.
 | Documents | `pdfkit` (PDF), `docx` (Word), `pptxgenjs` (PPT), `xlsx`/CSV |
 | Scheduling | `node-cron` nightly absence pass + end-of-day reminders |
 | PWA | Web App Manifest, Service Worker, 192/512/maskable PNG icons, offline fallback page, offline queue with reconnect sync |
-| Deployment | **Vercel** (serverless `/api`) and **Cloudflare Workers** (static assets + `/api/*` from one Worker) |
+| Deployment | **Vercel** (serverless `/api`), **Cloudflare Workers** (one Worker serves assets + `/api/*`), or **Netlify frontend + Render backend** (same-origin `/api` proxy to a persistent Node service) |
 
 ---
 
@@ -350,7 +350,7 @@ Covers: office + WFH hour totals, extra-hour computation, 10-minute grace bounda
 - Change `JWT_SECRET` in production. The default dev secret is public.
 - Reminders are logged (`reminders` table + server console). Wire an SMTP/email sender inside `server/src/services/engine.js` when real email is needed.
 - The service worker only registers in production builds. Run `npm run dev` normally; for the full PWA experience run `npm run build && npm run preview`.
-- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard. On Cloudflare Workers, they run through Cron Triggers declared in `wrangler.toml`. On Netlify, Scheduled Functions (`netlify/functions/engine*.mjs`) run them.
+- **Cron jobs** (nightly engine, reminders) work in long-running server mode — which is exactly how Render runs `server/`, so no scheduler setup is needed there. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard. On Cloudflare Workers, they run through Cron Triggers declared in `wrangler.toml`. (Netlify serves the frontend only in the Render-backend topology.)
 
 ---
 
