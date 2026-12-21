@@ -1,7 +1,25 @@
+# Never deploy node_modules — Vercel installs them during build
 node_modules
+client/node_modules
+server/node_modules
+
+# Local SQLite database
+server/data/
+
+# Dev/test artifacts
 *.log
+server/tests/
+server/scripts/
+.env
 .env.local
 .env.development
-server/data/
-tests/
-scripts/reset-db.js
+client/.env.production
+
+# Client source — only the built dist is served
+client/src/
+client/public/
+client/index.html
+client/vite.config.js
+client/tailwind.config.js
+client/postcss.config.js
+client/scripts/

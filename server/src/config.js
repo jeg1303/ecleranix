@@ -1,4 +1,6 @@
-require('dotenv').config();
+// Load .env when running locally; silently skip if the file doesn't exist (Vercel injects env vars directly).
+require('dotenv').config({ path: require('path').resolve(__dirname, '../../.env') });
+require('dotenv').config({ path: require('path').resolve(__dirname, '../.env') });
 
 const num = (v, d) => (v === undefined || v === '' ? d : Number(v));
 

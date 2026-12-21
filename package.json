@@ -2,17 +2,13 @@
   "name": "eclearnix-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Employee Work Report Portal - Monorepo for Vercel deployment",
+  "description": "Employee Work Report Portal — monorepo (frontend + backend) for Vercel",
   "scripts": {
-    "install:all": "npm install && cd client && npm install && cd ../server && npm install",
-    "dev:server": "cd server && npm run dev",
-    "dev:client": "cd client && npm run dev",
-    "build": "cd client && npm run build",
-    "start": "cd server && npm start",
-    "test": "cd server && npm test"
-  },
-  "workspaces": [
-    "client",
-    "server"
-  ]
+    "vercel-build": "npm install --prefix server && npm install --prefix client && npm run build --prefix client",
+    "build":        "npm run build --prefix client",
+    "dev:server":   "npm run dev --prefix server",
+    "dev:client":   "npm run dev --prefix client",
+    "start":        "npm start --prefix server",
+    "test":         "npm test --prefix server"
+  }
 }
