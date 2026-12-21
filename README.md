@@ -12,6 +12,22 @@ Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 |---|---|---|
 | Vercel | [DEPLOY.md](./DEPLOY.md) | Import repo on vercel.com |
 | Cloudflare Workers | [DEPLOY_CLOUDFLARE.md](./DEPLOY_CLOUDFLARE.md) | `npm run deploy:cf` |
+| Netlify (frontend) | see below | Import repo on netlify.com |
+
+### Netlify
+
+`netlify.toml` at the repo root pins `publish = "client/dist"` (the monorepo
+build output), adds SPA redirects, and reverse-proxies `/api/*` to an external
+API origin. After importing the repo, set one environment variable in the
+Netlify UI — **Site settings → Environment variables**:
+
+```
+API_ORIGIN = https://eclearnix.<your-subdomain>.workers.dev   # your Cloudflare Worker URL
+```
+
+The backend continues to run on Cloudflare/Vercel; Netlify serves the React
+app and forwards API calls, so the browser still talks same-origin `/api`.
+
 
 ### Vercel
 

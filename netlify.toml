@@ -1,0 +1,47 @@
+# Netlify configuration — frontend (static SPA) deployment of eclearnix.
+#
+# The repo is a monorepo: the Vite app lives in client/. Netlify's default
+# publish resolution expects a top-level "dist", but this build writes to
+# client/dist — the exact mismatch that produced:
+#   "Deploy directory 'dist' does not exist" (publish /opt/build/repo/dist).
+# Pinning publish here fixes it without moving code.
+#
+# The API is NOT hosted on Netlify. /api/* is reverse-proxied to an origin
+# set through the API_ORIGIN environment variable (Netlify UI → Site settings
+# → Environment variables), e.g. your Cloudflare Worker URL:
+#   https://eclearnix.<your-subdomain>.workers.dev
+# The browser keeps using same-origin "/api", so no client rebuild env is
+# needed beyond VITE_API_BASE=/api (already the default).
+
+[build]
+  command = "npm run build"
+  publish = "client/dist"
+
+# ─── SPA routing ─────────────────────────────────────────────────────────────
+# React Router deep links (/admin/dashboard etc.) must serve index.html.
+# Placed AFTER the /api proxy so API paths are never swallowed by the SPA
+# fallback (Netlify applies redirects top-down when both match).
+[[redirects]]
+  from = "/api/*"
+  to = "$API_ORIGIN/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# ─── Caching ─────────────────────────────────────────────────────────────────
+# Hashed Vite chunks are immutable; cache them hard. index.html must stay
+# revalidating so deploys are picked up immediately.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
