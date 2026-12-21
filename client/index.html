@@ -24,7 +24,30 @@
     <title>Work Report Portal</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Static boot shell: paints immediately from HTML with inline styles,
+           before any JavaScript or CSS chunk has arrived. React's first
+           render replaces this node. Its presence gives the browser a real,
+           themed largest element at time ~0 instead of a blank document, which
+           is the single biggest LCP lever available to a fully client-rendered
+           SPA. Keep it visually aligned with the app shell (slate palette,
+           centered spinner) and dependency-free. -->
+      <div id="boot" style="min-height:100vh;background:#0f172a;display:flex;align-items:center;justify-content:center;font-family:system-ui,Segoe UI,sans-serif">
+        <div style="text-align:center;color:#94a3b8">
+          <div style="margin:0 auto 14px;width:28px;height:28px;border-radius:50%;border:3px solid #334155;border-top-color:#e2e8f0;animation:wrp-spin .9s linear infinite"></div>
+          <div style="font-size:13px;font-weight:600;letter-spacing:.02em">Work Report Portal</div>
+        </div>
+      </div>
+      <style>@keyframes wrp-spin{to{transform:rotate(360deg)}}</style>
+      <script>/* match the pre-paint theme: light screens use the light shell */
+        (function () {
+          try {
+            var dark = document.documentElement.classList.contains('dark');
+            if (!dark) document.getElementById('boot').style.background = '#f8fafc';
+          } catch (e) {}
+        })();
+      </script>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
