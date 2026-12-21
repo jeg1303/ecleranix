@@ -4,11 +4,10 @@
   "private": true,
   "description": "Employee Work Report Portal — monorepo (frontend + backend) for Vercel",
   "scripts": {
-    "vercel-build": "cd server && npm install && cd ../client && npm install && npm run build",
-    "build":        "npm run build --prefix client",
-    "dev:server":   "npm run dev --prefix server",
-    "dev:client":   "npm run dev --prefix client",
-    "start":        "npm start --prefix server",
-    "test":         "npm test --prefix server"
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "build":      "cd client && npm run build",
+    "start":      "cd server && npm start",
+    "test":       "cd server && npm test"
   }
 }
