@@ -106,6 +106,38 @@ Deploy a separate preview instance with:
 npm run deploy:cf:preview
 ```
 
+## Deploying from the Cloudflare dashboard (Workers Builds)
+
+You can let Cloudflare build and deploy on every push instead of running
+wrangler yourself. In the dashboard, open **Workers & Pages → elearnix →
+Settings → Builds → Configure builds** (or create the Worker via
+*Deploy from repository*) and use:
+
+| Setting | Value |
+|---|---|
+| Repository | `jeg1303/ecleranix` (branch `main`) |
+| Root directory | `/` |
+| Build command | `npm run build:cf` |
+| Deploy command | `npx wrangler deploy` |
+
+Why `npm run build:cf` and not `npm run build`: the CI container starts with
+no `node_modules` for `server/`, `client/` or `workers/`. `build:cf` installs
+all three and then builds `client/dist` — the static assets wrangler uploads —
+while also giving the bundler the Express/exporter dependencies it needs to
+bundle `workers/index.js`. The plain `build` script assumes an already
+installed workspace and dies at `cd client && npm run build`.
+
+Secrets are not baked by CI: after the first successful build, set them once
+from your machine:
+
+```powershell
+npx wrangler secret put DATABASE_URL
+npx wrangler secret put JWT_SECRET
+```
+
+Subsequent CI deploys keep the secrets attached to the Worker name.
+
+
 ## Step 4 — Verify
 
 1. Open the printed `https://eclearnix.<your-subdomain>.workers.dev` URL.

@@ -6,7 +6,7 @@
   "scripts": {
     "dev:server":    "cd server && npm run dev",
     "dev:client":    "cd client && npm run dev",
-    "build":         "cd client && npm run build",
+    "build":         "cd client && npm install && npm run build",
     "build:cf":      "cd server && npm install && cd ../client && npm install && npm run build && cd ../workers && npm install",
     "start":         "cd server && npm start",
     "test":          "cd server && npm test",
@@ -15,6 +15,6 @@
     "deploy:cf:preview": "npm run build:cf && npx wrangler deploy --env preview"
   },
   "devDependencies": {
-    "wrangler": "^3.95.0"
+    "wrangler": "^4.40.0"
   }
 }
