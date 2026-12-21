@@ -2,7 +2,6 @@
   "version": 2,
   "buildCommand": "npm run vercel-build",
   "outputDirectory": "client/dist",
-  "installCommand": "npm install --prefix server && npm install --prefix client",
   "functions": {
     "api/index.js": {
       "maxDuration": 30
