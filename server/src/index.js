@@ -22,11 +22,15 @@ async function createApp() {
 
   const app = express();
 
-  // CORS - allow all origins in development, specific origin in production
+  // CORS - allow all origins in development; a specific origin (or a
+  // comma-separated list of them) in production. The list exists because the
+  // same backend serves several frontends (Vercel, Cloudflare Workers assets,
+  // Netlify): set CLIENT_URL="https://a.vercel.app,https://b.pages.dev".
+  const corsOrigins = process.env.NODE_ENV === 'production'
+    ? String(process.env.CLIENT_URL || '*').split(',').map((s) => s.trim()).filter(Boolean)
+    : '*';
   const corsOptions = {
-    origin: process.env.NODE_ENV === 'production'
-      ? (process.env.CLIENT_URL || '*')
-      : '*',
+    origin: corsOrigins,
     credentials: true
   };
   app.use(cors(corsOptions));

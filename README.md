@@ -223,7 +223,7 @@ setting `DATABASE_URL` and `JWT_SECRET` as wrangler secrets.
 |----------|-------------|---------|
 | `DATABASE_URL` | PostgreSQL connection string from Neon | `postgresql://user:pass@ep-xxx.aws.neon.tech/neondb?sslmode=require` |
 | `JWT_SECRET` | Random secret for JWT tokens (32+ chars) | `your-super-secret-key-change-in-production` |
-| `CLIENT_URL` | Your Vercel app URL (for CORS) | `https://your-app.vercel.app` |
+| `CLIENT_URL` | Comma-separated frontend URLs allowed by CORS (Vercel **and/or** Cloudflare **and/or** Netlify) | `https://your-app.vercel.app,https://eclearnix.x.workers.dev,https://main--eclearnix.netlify.app` |
 | `NODE_ENV` | Environment mode | `production` |
 
 ### Optional
