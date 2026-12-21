@@ -1,8 +1,12 @@
 /**
- * Cloudflare Workers entry point (CommonJS).
+ * Cloudflare Workers entry point (ES module).
  *
- * Exports the standard Workers module interface:
- *   module.exports = { fetch, scheduled }
+ * Exports the module Worker interface wrangler expects:
+ *   export default { fetch, scheduled }
+ *
+ * The ES-module shape is required for `nodejs_compat`: with a CommonJS
+ * entry wrangler assumes Service Worker format and rejects external imports
+ * of node built-ins (fs, crypto, node:stream, ...).
  *
  * HOW IT WORKS
  * ─────────────
@@ -11,16 +15,26 @@
  * the very same Express app built by server/src/index.js createApp(), so
  * every route, guard and exporter behaves identically to the Vercel deploy.
  *
- * The DB layer picks the Neon HTTP adapter because this entry sets
- * CF_WORKERS=1 in process.env BEFORE any server module is required; db.js
- * reads that flag at module-load time and delegates to db-cf.js.
+ * The server tree is CommonJS, so it is loaded through createRequire()
+ * (provided by the node:module shim under nodejs_compat) and esbuild still
+ * bundles those modules into this Worker.
+ *
+ * The DB layer picks the Neon-over-HTTPS adapter because this entry sets
+ * CF_WORKERS=1 in process.env BEFORE any server module is loaded; db.js
+ * reads that flag at module-load time and delegates to db-cf.js. Native
+ * addons (better-sqlite3, pg-over-TCP) are only ever required dynamically
+ * inside Node-only branches, so they never enter the Worker bundle.
  *
  * CRON
  * ─────
  * node-cron cannot run in Workers (no persistent process). The nightly
  * engine and reminder sweep are instead invoked by Cloudflare Cron Triggers
- * declared in wrangler.toml, which call the `scheduled` export below.
+ * declared in wrangler.toml, which call the `scheduled` handler below.
  */
+
+import { createRequire } from 'node:module';
+
+const req = createRequire(import.meta.url);
 
 // ─── Polyfill process.env from Workers env bindings ──────────────────────────
 // The Workers runtime has no process.env; each binding is a property of the
@@ -48,11 +62,11 @@ async function getApp(env) {
     applyEnvBindings(env);
 
     // Build the shared Express app (also initialises the db layer).
-    const server = require('../server/src/index.js');
+    const server = req('../server/src/index.js');
     const app = await server.createApp();
 
     // Wrap Express in a WHATWG fetch-compatible adapter.
-    const { createServerAdapter } = require('@whatwg-node/server');
+    const { createServerAdapter } = req('@whatwg-node/server');
     appFetch = createServerAdapter(app);
     return appFetch;
   })();
@@ -61,10 +75,10 @@ async function getApp(env) {
 }
 
 // ─── Workers module exports ───────────────────────────────────────────────────
-module.exports = {
+export default {
   /**
-   * Handle every HTTP request routed to this Worker (all /api/* paths, as
-   * configured by client/dist/_routes.json on Cloudflare Pages).
+   * Handle every HTTP request routed to this Worker (all /api/* paths, per
+   * run_worker_first in wrangler.toml).
    */
   async fetch(request, env, ctx) {
     try {
@@ -87,9 +101,9 @@ module.exports = {
   async scheduled(event, env, ctx) {
     applyEnvBindings(env);
     try {
-      const { init } = require('../server/src/db.js');
+      const { init } = req('../server/src/db.js');
       await init(); // no-op when already initialised within this isolate
-      const { runEngine } = require('../server/src/services/engine.js');
+      const { runEngine } = req('../server/src/services/engine.js');
       console.log(`[cron] Triggered by schedule: ${event.cron}`);
       const result = await runEngine();
       console.log('[cron] Engine finished:', JSON.stringify(result));

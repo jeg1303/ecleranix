@@ -49,12 +49,3 @@ crons = [
 # on so they can be read from `npx wrangler tail` or the dashboard.
 [observability]
 enabled = true
-
-# ─── Preview environment ───────────────────────────────────────────────────────
-[env.preview]
-name = "eclearnix-preview"
-
-[env.preview.vars]
-NODE_ENV   = "production"
-CF_WORKERS = "1"
-CLIENT_URL = "https://eclearnix-preview.<your-subdomain>.workers.dev"

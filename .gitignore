@@ -47,4 +47,5 @@ coverage/
 
 # Cloudflare
 .wrangler/
+.wrangler-dryrun/
 .dev.vars

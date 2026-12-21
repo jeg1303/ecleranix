@@ -7,14 +7,27 @@
     "dev:server":    "cd server && npm run dev",
     "dev:client":    "cd client && npm run dev",
     "build":         "cd client && npm install && npm run build",
-    "build:cf":      "cd server && npm install && cd ../client && npm install && npm run build && cd ../workers && npm install",
+    "build:cf":      "npm install && cd server && npm install && cd ../client && npm install && npm run build && cd ../workers && npm install",
     "start":         "cd server && npm start",
     "test":          "cd server && npm test",
     "install:all":   "cd server && npm install && cd ../client && npm install && cd ../workers && npm install",
-    "deploy:cf":     "npm run build:cf && npx wrangler deploy",
-    "deploy:cf:preview": "npm run build:cf && npx wrangler deploy --env preview"
+    "deploy:cf":     "npm run build:cf && npx wrangler deploy"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@whatwg-node/server": "^0.9.47",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "docx": "^9.18.0",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "node-cron": "^3.0.3",
+    "pdfkit": "^0.21.0",
+    "pptxgenjs": "^3.12.0",
+    "xlsx": "^0.18.5"
   }
 }

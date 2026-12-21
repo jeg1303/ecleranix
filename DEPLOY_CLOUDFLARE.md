@@ -100,11 +100,17 @@ run_worker_first = ["/api/*"]                    # only /api hits the Worker
 So one deployment serves the whole portal: static React from Cloudflare's edge
 and `/api/*` handled by the Express backend inside the Worker.
 
-Deploy a separate preview instance with:
+## Optional: separate preview deployment
+
+The single-Worker setup intentionally has no second environment. If you ever
+need an isolated preview Worker, duplicate `wrangler.toml` as
+`wrangler.preview.toml` (new `name`, same assets/cron/vars), then:
 
 ```powershell
-npm run deploy:cf:preview
+npx wrangler deploy -c wrangler.preview.toml
 ```
+
+Remember to set `DATABASE_URL`/`JWT_SECRET` secrets on that Worker name too.
 
 ## Deploying from the Cloudflare dashboard (Workers Builds)
 
@@ -214,7 +220,9 @@ npm test    # runs server node:test suites; CF flag unset → Node paths
 | Symptom | Cause / fix |
 |---|---|
 | `/api/health` returns 500 with "Worker failed to initialise" | `DATABASE_URL` secret missing or not a Neon pooled URL — re-run `wrangler secret put DATABASE_URL` |
-| Deploy fails resolving `better-sqlite3` | Ensure you deployed with `npm run deploy:cf` from the repo root so wrangler bundles `workers/index.js` (its loader keeps the native addon out of the bundle) |
-| PDF download fails | Should not happen (fallback writer); if it does, use Word/Excel/CSV and file the traceback |
+| Build/deploy logs `Could not resolve "docx" / "xlsx" / "@whatwg-node/server"` | wrangler bundles from the repo root; the runtime dependencies the Worker touches are hoisted into the root `package.json` so CI's root-level install (`bun install`/`npm install`) materialises them for esbuild. If you add a server dependency that Worker code imports, add it to the root `package.json` too — except native addons (`better-sqlite3`, `pg`), which must stay dynamic-only (`reqNative`) and therefore never root-declared |
+| Deploy fails with `Unexpected external import of "crypto", "fs", ...` and `Your worker has no default export` | The entry point must be an ES module: `workers/index.js` uses `export default { fetch, scheduled }` and loads the CommonJS server tree through `createRequire(import.meta.url)`. Do not convert the entry back to `module.exports` — wrangler then assumes Service Worker format and forbids node built-in imports |
+| Deploy warns about multiple environments / deploys the wrong Worker name | `wrangler.toml` defines exactly one top-level environment; don't re-add `[env.preview]` sections without also targeting them explicitly on every deploy |
+| PDF download fails | Should not happen (dependency-free fallback writer); if it does, use Word/Excel/CSV and report the traceback |
 | Login works then instantly logs out | `JWT_SECRET` changed between deploys, or `CLIENT_URL` in `[vars]` does not match the origin you browse from |
 | Cron never fires | Confirm `[triggers] crons` exist in `wrangler.toml` and that you redeployed after editing them |
