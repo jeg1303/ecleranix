@@ -202,9 +202,9 @@ export default function TeamFeed({ role }) {
       setNotSubmitted(r.data.notSubmitted || []);
       setHasMore(r.data.hasMore || false);
       setLastUpdated(new Date());
-      if (!silent && r.data.posts.length > 0) {
-        toast.success(`Loaded ${r.data.posts.length} reports`);
-      }
+      // No success toast here: routine loads must not announce themselves —
+      // a toast changes provider state, and any consumer whose effect keys on
+      // this context would re-run and refetch (previous infinite reload loop).
     } catch (e) {
       setError(errMsg(e));
       if (!silent) toast.error('Failed to load feed');

@@ -7,7 +7,7 @@
  *   toast.error('Something went wrong');
  *   toast.info('Syncing...');
  */
-import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 const Ctx = createContext(null);
 
@@ -21,11 +21,15 @@ export function ToastProvider({ children }) {
     setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), duration);
   }, []);
 
-  const api = {
+  // Stable identity across renders. Pages memoise effects/callbacks on this
+  // context value; rebuilding the object on every toast state change made
+  // those effects re-run (TeamFeed reloaded in a loop: skeleton + toast
+  // forever). useMemo keeps the same api object until unmount.
+  const api = useMemo(() => ({
     success: (msg, d) => push(msg, 'success', d),
     error:   (msg, d) => push(msg, 'error',   d ?? 5000),
     info:    (msg, d) => push(msg, 'info',     d),
-  };
+  }), [push]);
 
   return (
     <Ctx.Provider value={api}>
