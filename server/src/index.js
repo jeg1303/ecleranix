@@ -9,19 +9,22 @@ const featureRoutes = require('./routes/features');
 const feedRoutes = require('./routes/feed');
 const { startScheduledJobs } = require('./jobs/nightly');
 
-async function main() {
-  // Prevent unhandled promise rejections from crashing the process.
-  process.on('unhandledRejection', (reason) => {
-    console.error('[unhandledRejection]', reason);
-  });
-
-  await init(); // SQLite locally, PostgreSQL (Neon) when DATABASE_URL is set
+/**
+ * Build and return the fully-configured Express app with the database
+ * initialised. Shared by three entry points:
+ *   - standalone Node (this file, run directly)
+ *   - Vercel serverless (api/index.js re-exports this module's handler)
+ *   - Cloudflare Workers (workers/index.js wraps the app in a fetch adapter)
+ */
+async function createApp() {
+  await init(); // SQLite locally, PostgreSQL (Neon) when DATABASE_URL is set,
+                // Neon-over-HTTP when CF_WORKERS=1 (Cloudflare Workers)
 
   const app = express();
 
   // CORS - allow all origins in development, specific origin in production
   const corsOptions = {
-    origin: process.env.NODE_ENV === 'production' 
+    origin: process.env.NODE_ENV === 'production'
       ? (process.env.CLIENT_URL || '*')
       : '*',
     credentials: true
@@ -30,7 +33,10 @@ async function main() {
   app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, database: config.databaseUrl ? 'postgres' : 'sqlite' });
+    const runtime = process.env.CF_WORKERS
+      ? 'cloudflare-workers'
+      : (config.databaseUrl ? 'postgres' : 'sqlite');
+    res.json({ ok: true, database: config.databaseUrl ? 'postgres' : 'sqlite', runtime });
   });
   app.use('/api/auth', authRoutes);
   app.use('/api/reports', reportRoutes);
@@ -45,23 +51,20 @@ async function main() {
     res.status(500).json({ error: err?.message || 'Internal server error' });
   });
 
-  // Only start server and cron in non-test, non-serverless mode
-  if (process.env.NODE_ENV !== 'test' && require.main === module) {
-    startScheduledJobs();
-    app.listen(config.port, () => console.log(`API listening on http://localhost:${config.port}`));
-  }
-
   return app;
 }
 
-// Export for serverless (Vercel) - initialize on first call
+// Export the app factory for alternate runtimes (Cloudflare Workers).
+module.exports.createApp = createApp;
+
+// Export for serverless (Vercel) - initialize on first call.
 let appInstance = null;
 let initPromise = null;
 
 module.exports = async (req, res) => {
   if (!appInstance) {
     if (!initPromise) {
-      initPromise = main().then(app => {
+      initPromise = createApp().then(app => {
         appInstance = app;
         return app;
       });
@@ -70,10 +73,19 @@ module.exports = async (req, res) => {
   }
   return appInstance(req, res);
 };
+module.exports.createApp = createApp;
 
-// If running directly (not serverless), start normally
+// If running directly (not serverless), start normally. Cron jobs only run
+// in long-lived Node processes; Vercel uses Vercel Cron and Cloudflare uses
+// Cron Triggers (workers/index.js scheduled handler).
 if (require.main === module) {
-  main().catch((e) => {
+  process.on('unhandledRejection', (reason) => {
+    console.error('[unhandledRejection]', reason);
+  });
+  createApp().then((app) => {
+    if (process.env.NODE_ENV !== 'test') startScheduledJobs();
+    app.listen(config.port, () => console.log(`API listening on http://localhost:${config.port}`));
+  }).catch((e) => {
     console.error('[startup] Failed to initialise:', e.message);
     console.error('[startup] If DATABASE_URL points to Neon, verify the pooled connection string and that sslmode=require is allowed.');
     process.exit(1);

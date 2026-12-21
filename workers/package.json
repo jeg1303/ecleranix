@@ -1,0 +1,10 @@
+{
+  "name": "eclearnix-workers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloudflare Workers entry point and CF-specific dependencies",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@whatwg-node/server": "^0.9.47"
+  }
+}

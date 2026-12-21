@@ -1,0 +1,60 @@
+# Cloudflare Workers configuration — serves BOTH the React static site and the
+# /api/* backend from one Worker ("Workers Static Assets" mode).
+#
+# Deploy:
+#   npm run deploy:cf
+# which runs `npm run build:cf` first (installs server+client deps, builds
+# client/dist) and then `npx wrangler deploy`.
+#
+# Full walkthrough: DEPLOY_CLOUDFLARE.md
+
+name = "eclearnix"
+main = "workers/index.js"
+compatibility_date = "2025-09-01"
+
+# Express, bcryptjs, jsonwebtoken, docx, xlsx etc. rely on Node built-ins.
+compatibility_flags = ["nodejs_compat"]
+
+# ─── Static assets (the built React app) ──────────────────────────────────────
+[assets]
+directory = "./client/dist"
+# SPA routing: any navigation that misses a file returns index.html, so React
+# Router deep links (/admin/dashboard etc.) work on refresh.
+not_found_handling = "single-page-application"
+# Only /api/* traffic reaches the Worker (our Express backend); everything
+# else is served straight from the asset store.
+run_worker_first = ["/api/*"]
+
+# ─── Environment variables ────────────────────────────────────────────────────
+# Secrets — set these with wrangler, never commit them:
+#   npx wrangler secret put DATABASE_URL
+#   npx wrangler secret put JWT_SECRET
+# DATABASE_URL must be a Neon pooled connection string, because the Workers
+# runtime has no raw TCP sockets; db-cf.js reaches Neon over HTTPS instead.
+[vars]
+NODE_ENV      = "production"
+CF_WORKERS    = "1"
+CLIENT_URL    = "https://eclearnix.<your-subdomain>.workers.dev"  # ← set to your deployed URL
+ENGINE_CRON   = "0 2 * * *"
+REMINDER_CRON = "30 17 * * *"
+
+# ─── Cron Triggers (replace node-cron) ────────────────────────────────────────
+[triggers]
+crons = [
+  "0 2 * * *",    # Nightly absence engine (02:00 UTC)
+  "30 17 * * *"   # End-of-day reminder sweep (17:30 UTC)
+]
+
+# Admin password-recovery codes are printed via console.log; keep Worker logs
+# on so they can be read from `npx wrangler tail` or the dashboard.
+[observability]
+enabled = true
+
+# ─── Preview environment ───────────────────────────────────────────────────────
+[env.preview]
+name = "eclearnix-preview"
+
+[env.preview.vars]
+NODE_ENV   = "production"
+CF_WORKERS = "1"
+CLIENT_URL = "https://eclearnix-preview.<your-subdomain>.workers.dev"

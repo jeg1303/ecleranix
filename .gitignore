@@ -44,3 +44,7 @@ coverage/
 *.bak
 *.tmp
 .cache/
+
+# Cloudflare
+.wrangler/
+.dev.vars

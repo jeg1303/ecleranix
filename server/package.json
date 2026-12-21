@@ -11,6 +11,8 @@
     "test": "node --test tests/rules.test.js tests/exports.test.js tests/parse.test.js"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@whatwg-node/server": "^0.9.71",
     "bcryptjs": "^2.4.3",
     "better-sqlite3": "^13.2.0",
     "cors": "^2.8.5",

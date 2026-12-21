@@ -1,18 +1,36 @@
 /**
- * Dual-dialect database layer.
- * - Local/dev default: SQLite (better-sqlite3) at DB_FILE.
- * - Production/Neon: PostgreSQL (node-postgres) when DATABASE_URL is set
- *   (e.g. postgresql://user:pass@ep-xxx.neon.tech/dbname?sslmode=require).
+ * Dual-dialect database layer with a third runtime branch.
+ *
+ * Runtime selection (resolved once at module load):
+ * - Cloudflare Workers (CF_WORKERS=1 set by workers/index.js from wrangler
+ *   [vars]): delegates every exported function to db-cf.js, which talks to
+ *   Neon PostgreSQL over HTTP fetch (@neondatabase/serverless) because raw
+ *   TCP sockets are unavailable in Workers.
+ * - Node + DATABASE_URL: PostgreSQL via the standard `pg` Pool (Vercel,
+ *   Fly, Render, any long-running or serverless Node host).
+ * - Node without DATABASE_URL: SQLite via better-sqlite3 (local dev).
+ *
  * SQL is written once with `?` placeholders and CURRENT_TIMESTAMP timestamps;
- * the adapter converts placeholders to $n for Postgres and appends RETURNING id
- * for inserts, so routes/services work unchanged on both engines.
+ * adapters convert placeholders to $n for Postgres and append RETURNING id
+ * for inserts, so routes/services work unchanged on every engine.
  */
 const fs = require('fs');
 const path = require('path');
 const config = require('./config');
 
+// Cloudflare Workers branch: everything below delegates to the HTTP adapter.
+const cfAdapter = process.env.CF_WORKERS ? require('./db-cf') : null;
+
 let pool = null;
 let sqlite = null;
+
+// Deferred module loader. Keeping the module name in a variable stops esbuild
+// (wrangler's bundler) from statically resolving better-sqlite3 — a native
+// C++ addon that cannot run or bundle for Cloudflare Workers. The call is only
+// ever reached on local Node runs where CF_WORKERS is unset.
+function reqNative(name) {
+  return require(name);
+}
 
 function toPgPlaceholders(sql) {
   let i = 0;
@@ -20,8 +38,9 @@ function toPgPlaceholders(sql) {
 }
 
 async function init() {
+  if (cfAdapter) return cfAdapter.init(config.databaseUrl);
   if (config.databaseUrl) {
-    const { Pool } = require('pg');
+    const { Pool } = reqNative('pg');
     pool = new Pool({
       connectionString: config.databaseUrl,
       ssl: config.pgSsl,
@@ -32,7 +51,7 @@ async function init() {
     await pool.query(fs.readFileSync(path.join(__dirname, 'schema.additions.pg.sql'), 'utf8'));
     console.log(`[db] PostgreSQL connected (${config.databaseUrl.replace(/:[^:@/]+@/, ':****@')})`);
   } else {
-    const Database = require('better-sqlite3');
+    const Database = reqNative('better-sqlite3');
     const dbPath = path.isAbsolute(config.dbFile) ? config.dbFile : path.resolve(__dirname, '..', config.dbFile);
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
     sqlite = new Database(dbPath);
@@ -45,6 +64,7 @@ async function init() {
 
 /** Rows array for both engines. */
 async function q(sql, params = [], client) {
+  if (cfAdapter) return cfAdapter.q(sql, params);
   if (pool) {
     const res = await (client || pool).query(toPgPlaceholders(sql), params);
     return res.rows;
@@ -54,12 +74,14 @@ async function q(sql, params = [], client) {
 
 /** First row or undefined, mirroring SQLite's .get(). */
 async function one(sql, params = [], client) {
+  if (cfAdapter) return cfAdapter.one(sql, params);
   const rows = await q(sql, params, client);
   return rows[0];
 }
 
 /** INSERT/UPDATE/DELETE. Returns { lastInsertRowid, changes }. */
 async function run(sql, params = [], client) {
+  if (cfAdapter) return cfAdapter.run(sql, params);
   if (pool) {
     let finalSql = sql;
     if (/^\s*insert/i.test(finalSql) && !/returning/i.test(finalSql) && !/on\s+conflict/i.test(finalSql)) {
@@ -76,6 +98,7 @@ async function run(sql, params = [], client) {
 
 /** Runs fn inside a transaction; statements pass the shared client. */
 async function withTransaction(fn) {
+  if (cfAdapter) return cfAdapter.withTransaction(fn);
   if (pool) {
     const client = await pool.connect();
     try {
@@ -102,6 +125,7 @@ async function withTransaction(fn) {
 }
 
 async function auditLog(actor, action, entity, entityId, before, after) {
+  if (cfAdapter) return cfAdapter.auditLog(actor, action, entity, entityId, before, after);
   await run(
     'INSERT INTO audit_logs (actor_id, actor_email, action, entity, entity_id, before_json, after_json) VALUES (?,?,?,?,?,?,?)',
     [
@@ -117,6 +141,7 @@ async function auditLog(actor, action, entity, entityId, before, after) {
 }
 
 function isPostgres() {
+  if (cfAdapter) return cfAdapter.isPostgres();
   return !!pool;
 }
 

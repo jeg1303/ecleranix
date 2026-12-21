@@ -2,6 +2,11 @@
 node_modules
 client/node_modules
 server/node_modules
+workers/node_modules
+
+# Cloudflare Workers entry point — not needed on Vercel
+workers/
+wrangler.toml
 
 # Local SQLite database — never deploy
 server/data/

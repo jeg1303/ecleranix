@@ -82,8 +82,14 @@ function buildSlides(data) {
 }
 
 async function buildPptx(data) {
-  const PptxGenJS = require('pptxgenjs');
-  const pptx = new PptxGenJS();
+  let PptxGenJS;
+  try {
+    PptxGenJS = require('pptxgenjs');
+  } catch (e) {
+    throw new Error('PPTX export is unavailable on this runtime (pptxgenjs failed to load). Use PDF, Word, Excel or CSV instead.');
+  }
+  try {
+    const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE';
   const slides = buildSlides(data);
 
@@ -110,7 +116,10 @@ async function buildPptx(data) {
       slide.addText(s.lines.join('\n'), { x: 0.5, y: 2.2, fontSize: 13 });
     }
   }
-  return pptx.write({ outputType: 'nodebuffer' });
+  return await pptx.write({ outputType: 'nodebuffer' });
+  } catch (e) {
+    throw new Error('PPTX export failed on this runtime; use PDF, Word, Excel or CSV instead.');
+  }
 }
 
 module.exports = { buildPptx, buildSlides };

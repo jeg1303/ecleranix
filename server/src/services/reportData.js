@@ -30,6 +30,7 @@ function employeeTotals(days, warnings) {
     absent:     days.filter((d) => d.status === 'Absent').length,
     wfh:        days.filter((d) => d.status === 'WFH').length,
     extraDays:  days.filter((d) => d.status === 'Extra Hours').length,
+    permission: 0, // no permission statuses exist yet; keeps export lines numeric
     totalHours: round2(reported.reduce((s, d) => s + (d.totalHours || 0), 0)),
     extraHours: round2(reported.reduce((s, d) => s + (d.extraHours || 0), 0)),
     wfhHours:   round2(reported.reduce((s, d) => s + (d.wfhHours || 0), 0)),

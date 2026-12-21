@@ -6,11 +6,14 @@ Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 
 ---
 
-## 🚀 Quick Deploy to Vercel
+## 🚀 Quick Deploy
 
-**[See DEPLOY.md](./DEPLOY.md)** for complete deployment guide.
+| Platform | Guide | Command |
+|---|---|---|
+| Vercel | [DEPLOY.md](./DEPLOY.md) | Import repo on vercel.com |
+| Cloudflare Workers | [DEPLOY_CLOUDFLARE.md](./DEPLOY_CLOUDFLARE.md) | `npm run deploy:cf` |
 
-### One-Click Deploy
+### Vercel
 
 1. Push to GitHub
 2. Import to Vercel
@@ -23,6 +26,16 @@ Your app will be live at `https://your-app.vercel.app` with:
 - ✅ PostgreSQL on Neon
 - ✅ Auto-deploy on git push
 
+### Cloudflare Workers
+
+1. Create a Neon PostgreSQL database (pooled connection string)
+2. `npx wrangler login`
+3. Set secrets: `npx wrangler secret put DATABASE_URL` and `npx wrangler secret put JWT_SECRET`
+4. `npm run deploy:cf`
+
+One Worker serves the React build as static assets and handles `/api/*` via
+the same Express app. Nightly jobs run through Cloudflare Cron Triggers.
+
 ---
 
 ## Tech stack
@@ -33,10 +46,11 @@ Your app will be live at `https://your-app.vercel.app` with:
 | Backend | Node.js 18+ + Express, JWT auth, bcrypt passwords, role-guarded routes |
 | Database (local dev) | SQLite via `better-sqlite3` |
 | Database (production) | **PostgreSQL on Neon** (set `DATABASE_URL` in `.env`) |
+| Database (Cloudflare) | Neon over HTTPS via `@neondatabase/serverless` (`db-cf.js`) |
 | Documents | `pdfkit` (PDF), `docx` (Word), `pptxgenjs` (PPT), `xlsx`/CSV |
 | Scheduling | `node-cron` nightly absence pass + end-of-day reminders |
 | PWA | Web App Manifest, Service Worker, 192/512/maskable PNG icons, offline fallback page, offline queue with reconnect sync |
-| Deployment | **Vercel-ready** monorepo with serverless API |
+| Deployment | **Vercel** (serverless `/api`) and **Cloudflare Workers** (static assets + `/api/*` from one Worker) |
 
 ---
 
@@ -99,15 +113,21 @@ Your app will be live at `https://your-app.vercel.app` with:
 ```
 eclearnix/
 ├─ vercel.json           # Vercel deployment config
-├─ api/index.js          # Serverless wrapper for Express
+├─ wrangler.toml         # Cloudflare Workers config (assets + cron + vars)
+├─ api/index.js          # Vercel serverless wrapper for Express
+├─ workers/
+│  ├─ package.json       # CF-only deps: Neon serverless driver, fetch adapter
+│  └─ index.js           # Workers entry: fetch() wraps the same Express app;
+│                        #   scheduled() runs the nightly engine via Cron Triggers
 ├─ server/
 │  ├─ package.json
 │  ├─ .env.example       # copy to .env, fill DATABASE_URL for Neon
 │  ├─ data/portal.db     # SQLite only, created at runtime (gitignored)
 │  └─ src/
-│     ├─ index.js        # Express app + async DB init + cron startup
+│     ├─ index.js        # Express app factory (createApp) + serverless handler + cron startup
 │     ├─ config.js       # env-driven: port, JWT, DB url, SSL flags
-│     ├─ db.js           # Dual-dialect adapter: SQLite (?) <-> PostgreSQL ($n)
+│     ├─ db.js           # Runtime dispatch: Workers → db-cf.js; else SQLite (?) <-> PostgreSQL ($n)
+│     ├─ db-cf.js        # Cloudflare adapter: Neon over HTTPS, schema inlined (no filesystem)
 │     ├─ schema.sql      # SQLite DDL (AUTOINCREMENT, INTEGER)
 │     ├─ schema.pg.sql   # PostgreSQL DDL (SERIAL, identical structure)
 │     ├─ jobs/nightly.js # node-cron: ENGINE_CRON + REMINDER_CRON
@@ -131,7 +151,8 @@ eclearnix/
 │     ├─ components/     # Layout, Toast, Skeleton, UI kit
 │     └─ pages/          # Setup, Login, TodayReport, Feed, Dashboard, etc.
 │
-└─ DEPLOY.md            # Complete Vercel deployment guide
+└─ DEPLOY.md            # Vercel deployment guide
+   DEPLOY_CLOUDFLARE.md # Cloudflare Workers deployment guide
 ```
 
 ---
@@ -160,6 +181,10 @@ Reset to empty: `cd server && npm run reset-db` then restart.
 ### Production on Vercel
 
 **See [DEPLOY.md](./DEPLOY.md)** for complete step-by-step guide.
+
+**Production on Cloudflare Workers:** see
+[DEPLOY_CLOUDFLARE.md](./DEPLOY_CLOUDFLARE.md) — `npm run deploy:cf` after
+setting `DATABASE_URL` and `JWT_SECRET` as wrangler secrets.
 
 **Quick summary:**
 1. Create Neon PostgreSQL database (free)
@@ -304,7 +329,7 @@ Covers: office + WFH hour totals, extra-hour computation, 10-minute grace bounda
 - Change `JWT_SECRET` in production. The default dev secret is public.
 - Reminders are logged (`reminders` table + server console). Wire an SMTP/email sender inside `server/src/services/engine.js` when real email is needed.
 - The service worker only registers in production builds. Run `npm run dev` normally; for the full PWA experience run `npm run build && npm run preview`.
-- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard.
+- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard. On Cloudflare Workers, they run through Cron Triggers declared in `wrangler.toml`.
 
 ---
 
