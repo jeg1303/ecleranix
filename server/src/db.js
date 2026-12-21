@@ -30,8 +30,9 @@ let sqlite = null;
 
 // Deferred native module loader. Keeping the module name in a variable stops
 // esbuild (wrangler's bundler) from statically resolving better-sqlite3 — a
-// native C++ addon that cannot run or bundle for Cloudflare Workers. The call
-// is only ever reached on Node runs where CF_WORKERS is unset.
+// native C++ addon that cannot run or bundle for Cloudflare Workers or inside
+// Netlify's bundled functions. The call is only ever reached on local Node
+// runs where CF_WORKERS is unset and DATABASE_URL is absent.
 function reqNative(name) {
   return require(name);
 }
@@ -45,7 +46,10 @@ async function init() {
   const adapter = cfAdapter();
   if (adapter) return adapter.init(config.databaseUrl);
   if (config.databaseUrl) {
-    const { Pool } = reqNative('pg');
+    // Static require so bundlers (Netlify functions esbuild) include pg —
+    // it is pure JS and safe to ship into every runtime; the Workers entry
+    // simply never reaches this branch.
+    const { Pool } = require('pg');
     pool = new Pool({
       connectionString: config.databaseUrl,
       ssl: config.pgSsl,

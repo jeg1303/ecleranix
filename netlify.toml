@@ -1,38 +1,49 @@
-# Netlify configuration — frontend (static SPA) deployment of eclearnix.
+# Netlify configuration — FULL-STACK deployment of eclearnix.
 #
-# The repo is a monorepo: the Vite app lives in client/. Netlify's default
-# publish resolution expects a top-level "dist", but this build writes to
-# client/dist — the exact mismatch that produced:
-#   "Deploy directory 'dist' does not exist" (publish /opt/build/repo/dist).
-# Pinning publish here fixes it without moving code.
+# Frontend: static SPA from client/dist (published).
+# Backend:  Express app as Netlify Functions under netlify/functions/
+#           (api.mjs serves /api/*; engine.mjs + engine-reminder.mjs run
+#           the cron jobs node-cron would run locally).
 #
-# The API is NOT hosted on Netlify. /api/* is reverse-proxied to an origin
-# set through the API_ORIGIN environment variable (Netlify UI → Site settings
-# → Environment variables), e.g. your Cloudflare Worker URL:
-#   https://eclearnix.<your-subdomain>.workers.dev
-# The browser keeps using same-origin "/api", so no client rebuild env is
-# needed beyond VITE_API_BASE=/api (already the default).
+# Netlify Functions execute on AWS Lambda with a full Node runtime, so the
+# server uses its normal code paths: Neon PostgreSQL over TCP via pg, pdfkit
+# PDF exports. Set the environment variables listed below in the Netlify UI
+# (Site settings → Environment variables) and redeploy:
+#
+#   DATABASE_URL = postgresql://...-pooler...neon.tech/neondb?sslmode=require
+#   JWT_SECRET   = <random 32+ chars>
+#   CLIENT_URL   = https://<site>.netlify.app            (optional, CORS;
+#                  defaults are fine when unsure)
+#
+# Full guide: DEPLOY_NETLIFY.md
 
 [build]
   command = "npm run build"
   publish = "client/dist"
 
-# ─── SPA routing ─────────────────────────────────────────────────────────────
-# React Router deep links (/admin/dashboard etc.) must serve index.html.
-# Placed AFTER the /api proxy so API paths are never swallowed by the SPA
-# fallback (Netlify applies redirects top-down when both match).
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# ─── API routing ─────────────────────────────────────────────────────────────
+# Same-origin /api/* calls are rewritten into the function invocation path;
+# api.mjs maps the prefix back to /api/... before handing the request to the
+# Express app, so every existing route keeps working unchanged. Placed before
+# the SPA fallback so API paths are never swallowed by it.
 [[redirects]]
   from = "/api/*"
-  to = "$API_ORIGIN/api/:splat"
+  to = "/.netlify/functions/api/:splat"
   status = 200
   force = true
 
+# ─── SPA routing ─────────────────────────────────────────────────────────────
+# React Router deep links (/admin/dashboard etc.) must serve index.html.
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
 
-# ─── Caching ─────────────────────────────────────────────────────────────────
+# ─── Caching & headers ───────────────────────────────────────────────────────
 # Hashed Vite chunks are immutable; cache them hard. index.html must stay
 # revalidating so deploys are picked up immediately.
 [[headers]]

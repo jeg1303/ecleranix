@@ -12,21 +12,26 @@ Mobile-first, installable full-stack portal. Two logins: ADMIN and EMPLOYEE.
 |---|---|---|
 | Vercel | [DEPLOY.md](./DEPLOY.md) | Import repo on vercel.com |
 | Cloudflare Workers | [DEPLOY_CLOUDFLARE.md](./DEPLOY_CLOUDFLARE.md) | `npm run deploy:cf` |
-| Netlify (frontend) | see below | Import repo on netlify.com |
+| Netlify (full stack) | [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md) | Import repo on netlify.com |
 
-### Netlify
+### Netlify (full stack)
 
-`netlify.toml` at the repo root pins `publish = "client/dist"` (the monorepo
-build output), adds SPA redirects, and reverse-proxies `/api/*` to an external
-API origin. After importing the repo, set one environment variable in the
-Netlify UI — **Site settings → Environment variables**:
+Netlify hosts the React SPA **and** the Express backend: `netlify.toml`
+publishes `client/dist`, routes `/api/*` into the function
+`netlify/functions/api.mjs` (same `createApp()` as Vercel/Cloudflare), and
+two Scheduled Functions run the nightly engine and reminder sweep. Functions
+run on full Node, so PostgreSQL over TCP and pdfkit exports work unchanged.
+
+After importing the repo, set environment variables in the Netlify UI —
+**Site settings → Environment variables**:
 
 ```
-API_ORIGIN = https://eclearnix.<your-subdomain>.workers.dev   # your Cloudflare Worker URL
+DATABASE_URL = <Neon pooled connection string>
+JWT_SECRET   = <random 32+ chars>
+CLIENT_URL   = https://<site>.netlify.app     # optional; add other frontend URLs comma-separated
 ```
 
-The backend continues to run on Cloudflare/Vercel; Netlify serves the React
-app and forwards API calls, so the browser still talks same-origin `/api`.
+**See [DEPLOY_NETLIFY.md](./DEPLOY_NETLIFY.md)** for the full walkthrough.
 
 
 ### Vercel
@@ -345,7 +350,7 @@ Covers: office + WFH hour totals, extra-hour computation, 10-minute grace bounda
 - Change `JWT_SECRET` in production. The default dev secret is public.
 - Reminders are logged (`reminders` table + server console). Wire an SMTP/email sender inside `server/src/services/engine.js` when real email is needed.
 - The service worker only registers in production builds. Run `npm run dev` normally; for the full PWA experience run `npm run build && npm run preview`.
-- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard. On Cloudflare Workers, they run through Cron Triggers declared in `wrangler.toml`.
+- **Cron jobs** (nightly engine, reminders) work in long-running server mode. On Vercel serverless, use [Vercel Cron](https://vercel.com/docs/cron-jobs) or trigger the engine manually from Admin Dashboard. On Cloudflare Workers, they run through Cron Triggers declared in `wrangler.toml`. On Netlify, Scheduled Functions (`netlify/functions/engine*.mjs`) run them.
 
 ---
 
