@@ -6,7 +6,7 @@ import { pendingReports } from '../offline.js';
 
 const ICONS = {
   '/employee': '🏠', '/employee/report': '📝', '/employee/feed': '💬',
-  '/employee/reports': '📅', '/employee/profile': '👤', '/employee/templates': '📋',
+  '/employee/reports': '📅', '/employee/profile': '👤',
   '/admin': '📊', '/admin/feed': '💬', '/admin/reports': '🗂️', '/admin/employees': '👥',
   '/admin/settings': '⚙️', '/admin/team-summary': '📨',
   '/admin/profile': '👤', '/admin/audit': '🧾',
@@ -55,7 +55,6 @@ export default function Layout({ role, title, children }) {
           ['/employee/feed', 'Team Feed'],
           ['/employee/reports', 'My Reports'],
           ['/employee/profile', 'Profile'],
-          ['/employee/templates', 'Templates'],
         ];
 
   const navLink = (to, label, mobile) => (

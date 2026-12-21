@@ -1,13 +1,12 @@
 /**
  * Team Work Feed  –  GET /api/feed/today
  *
- * Returns all submitted reports for today (or a given date) from every active
- * employee, ordered by submission time (newest first).  Single query with a
- * join so it is O(1) round-trips regardless of team size.
+ * Returns all submitted reports for a given date from every active employee,
+ * ordered by submission time (newest first). Supports date history navigation.
+ * Single query with a join so it is O(1) round-trips regardless of team size.
  *
  * Access: any authenticated user (admin OR employee).
- * Employees see everyone's work items but cannot post to this endpoint – they
- * post through the normal POST /api/reports route.
+ * Query params: ?date=YYYY-MM-DD (defaults to today)
  */
 const express = require('express');
 const { q } = require('../db');
@@ -39,7 +38,7 @@ router.get('/today', auth, aw(async (req, res) => {
 
   if (!reports.length) {
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ date, posts: [], notSubmitted: await pendingNames(date) });
+    return res.json({ date, posts: [], notSubmitted: await pendingNames(date), hasMore: await hasEarlierReports(date) });
   }
 
   const reportIds = reports.map((r) => r.id);
@@ -71,8 +70,9 @@ router.get('/today', auth, aw(async (req, res) => {
     extraHours:  round2(r.extra_hours),
     extraReason: r.extra_reason || '',
     earlyLogout: !!r.early_logout,
-    postedAt:    r.created_at,
-    updatedAt:   r.updated_at,
+    postedAt:    r.created_at,       // Original post timestamp
+    updatedAt:   r.updated_at,       // Last update timestamp
+    isEdited:    r.created_at !== r.updated_at,  // Was edited after posting
     items:       itemsByReport[r.id] || [],
   }));
 
@@ -80,8 +80,11 @@ router.get('/today', auth, aw(async (req, res) => {
   const submitted = new Set(reports.map((r) => r.user_id));
   const notSubmitted = await pendingNames(date, submitted);
 
+  // Check if there are reports before this date for history navigation
+  const hasMore = await hasEarlierReports(date);
+
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ date, posts, notSubmitted });
+  res.json({ date, posts, notSubmitted, hasMore });
 }));
 
 /** Returns active employees who haven't submitted for the given date. */
@@ -90,6 +93,12 @@ async function pendingNames(date, submitted) {
   return all
     .filter((u) => !submitted || !submitted.has(u.id))
     .map((u) => u.name);
+}
+
+/** Check if there are any reports before the given date for history navigation */
+async function hasEarlierReports(date) {
+  const result = await q('SELECT COUNT(*) as count FROM reports WHERE date < ? LIMIT 1', [date]);
+  return result[0].count > 0;
 }
 
 module.exports = router;

@@ -72,13 +72,6 @@ export default function EmployeeHome() {
                   <div className="text-xs text-slate-500 dark:text-slate-400">See everyone's reports</div>
                 </div>
               </Link>
-              <Link to="/employee/templates" className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors">
-                <span className="text-3xl">📋</span>
-                <div>
-                  <div className="font-semibold">Manage templates</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">Save frequently used work items</div>
-                </div>
-              </Link>
               <Link to="/employee/profile" className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors">
                 <span className="text-3xl">👤</span>
                 <div>

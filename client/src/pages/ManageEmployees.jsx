@@ -62,6 +62,33 @@ export default function ManageEmployees() {
     }
   };
 
+  const deleteEmployee = async (emp) => {
+    const confirmed = window.confirm(
+      `⚠️ PERMANENTLY DELETE ${emp.name}?\n\n` +
+      `This will:\n` +
+      `• Delete the employee account\n` +
+      `• Remove all their reports and data\n` +
+      `• This action CANNOT be undone\n\n` +
+      `Type "${emp.name}" to confirm deletion:`
+    );
+    
+    if (!confirmed) return;
+    
+    const verification = window.prompt(`Type "${emp.name}" to confirm deletion:`);
+    if (verification !== emp.name) {
+      setError('Deletion cancelled - name did not match');
+      return;
+    }
+
+    try {
+      await api.delete(`/admin/employees/${emp.id}`);
+      notify(`Employee ${emp.name} has been permanently deleted.`);
+      load();
+    } catch (err) {
+      setError(errMsg(err));
+    }
+  };
+
   return (
     <Layout role="admin" title="Manage Employees">
       <div className="grid lg:grid-cols-3 gap-6">
@@ -109,6 +136,12 @@ export default function ManageEmployees() {
                       <button className={btnAltCls} onClick={() => setEditing({ ...emp })}>Edit</button>
                       <button className={btnAltCls} onClick={() => toggleActive(emp)}>{emp.active ? 'Deactivate' : 'Activate'}</button>
                       <button className={btnAltCls} onClick={() => resetPassword(emp)}>Reset password</button>
+                      <button 
+                        className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-700 transition-colors"
+                        onClick={() => deleteEmployee(emp)}
+                      >
+                        🗑 Delete
+                      </button>
                     </span>
                   )}
                 </td>

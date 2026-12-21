@@ -1,6 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const { q, one, run, auditLog } = require('../db');
+const { q, one, run, auditLog, withTransaction } = require('../db');
 const { auth, requireRole } = require('../middleware/auth');
 const { buildPeriodData, periodRange, buildWorkItemRows } = require('../services/reportData');
 const { runEngine } = require('../services/engine');
@@ -57,6 +57,34 @@ router.post('/employees/:id/reset-password', aw(async (req, res) => {
   await run('UPDATE users SET password_hash=? WHERE id=?', [await bcrypt.hash(newPassword, 10), user.id]);
   await auditLog(req.user, 'employee.reset_password', 'user', user.id, null, { email: user.email });
   res.json({ ok: true });
+}));
+
+router.delete('/employees/:id', aw(async (req, res) => {
+  const user = await one("SELECT * FROM users WHERE id = ? AND role = 'employee'", [req.params.id]);
+  if (!user) return res.status(404).json({ error: 'Employee not found' });
+
+  await withTransaction(async (client) => {
+    // Delete dependent rows in FK order (child → parent).
+    // work_items CASCADE from reports, so deleting reports is enough there.
+    await run('DELETE FROM password_resets WHERE user_id = ?', [user.id], client);
+    await run('DELETE FROM reminders      WHERE user_id = ?', [user.id], client);
+    await run('DELETE FROM warnings       WHERE user_id = ?', [user.id], client);
+    // report_edits and report_comments CASCADE from reports, so delete reports last.
+    const reportIds = await q('SELECT id FROM reports WHERE user_id = ?', [user.id], client);
+    if (reportIds.length) {
+      const ids = reportIds.map((r) => r.id);
+      // Placeholders for the IN clause differ by engine; build them manually.
+      const placeholders = ids.map(() => '?').join(',');
+      await run(`DELETE FROM report_comments WHERE report_id IN (${placeholders})`, ids, client);
+      await run(`DELETE FROM report_edits    WHERE report_id IN (${placeholders})`, ids, client);
+      await run(`DELETE FROM work_items      WHERE report_id IN (${placeholders})`, ids, client);
+      await run(`DELETE FROM reports         WHERE user_id = ?`, [user.id], client);
+    }
+    await run('DELETE FROM users WHERE id = ?', [user.id], client);
+    await auditLog(req.user, 'employee.delete', 'user', user.id, { name: user.name, email: user.email }, null);
+  });
+
+  res.json({ ok: true, message: 'Employee deleted successfully' });
 }));
 
 // ---------- Settings & holidays ----------

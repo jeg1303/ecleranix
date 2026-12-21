@@ -45,8 +45,16 @@ async function buildPeriodData({ userIds = null, start, end }) {
   const today = dates.todayYmd();
   const cappedEnd = end > today ? today : end;
 
-  let users = await q("SELECT * FROM users WHERE role = 'employee' ORDER BY name");
-  if (userIds && userIds.length) users = users.filter((u) => userIds.includes(u.id));
+  let users;
+  if (userIds && userIds.length) {
+    const placeholders = userIds.map(() => '?').join(',');
+    users = await q(
+      `SELECT * FROM users WHERE role = 'employee' AND id IN (${placeholders}) ORDER BY name`,
+      userIds
+    );
+  } else {
+    users = await q("SELECT * FROM users WHERE role = 'employee' ORDER BY name");
+  }
 
   const employees = [];
   for (const u of users) {

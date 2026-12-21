@@ -12,17 +12,28 @@ export function AuthProvider({ children }) {
     }
   });
 
+  // authReady: false while we're validating an existing token on mount.
+  // Once the check resolves (or there's no token), it becomes true.
+  const [authReady, setAuthReady] = useState(() => {
+    // If there's no token, nothing to validate — ready immediately.
+    return !localStorage.getItem('wrp_token');
+  });
+
   useEffect(() => {
     const token = localStorage.getItem('wrp_token');
     if (!token) return;
     api
       .get('/auth/me')
-      .then((res) => setUser(res.data.user))
+      .then((res) => {
+        setUser(res.data.user);
+        localStorage.setItem('wrp_user', JSON.stringify(res.data.user));
+      })
       .catch(() => {
         localStorage.removeItem('wrp_token');
         localStorage.removeItem('wrp_user');
         setUser(null);
-      });
+      })
+      .finally(() => setAuthReady(true));
   }, []);
 
   const login = async (email, password, portal) => {
@@ -30,6 +41,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem('wrp_token', res.data.token);
     localStorage.setItem('wrp_user', JSON.stringify(res.data.user));
     setUser(res.data.user);
+    setAuthReady(true);
     return res.data.user;
   };
 
@@ -39,7 +51,6 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  // Re-pull the session user (e.g. after a profile name/email update).
   const refreshUser = async () => {
     try {
       const res = await api.get('/auth/me');
@@ -51,7 +62,11 @@ export function AuthProvider({ children }) {
     }
   };
 
-  return <AuthContext.Provider value={{ user, login, logout, refreshUser }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, authReady, login, logout, refreshUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

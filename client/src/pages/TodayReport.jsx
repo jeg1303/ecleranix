@@ -64,10 +64,6 @@ export default function TodayReport() {
   const [saved, setSaved] = useState(false); // green flash on the save button
   const [officeEnd, setOfficeEnd] = useState('18:30');
 
-  // ── templates picker ──
-  const [templates, setTemplates] = useState([]);
-  const [showTemplates, setShowTemplates] = useState(false);
-
   // ── prefill on mount ──
   useEffect(() => {
     // Admin-managed timing defaults
@@ -91,9 +87,6 @@ export default function TodayReport() {
       setMainText(m);
       setWfhText(w);
     }).catch(() => {});
-
-    // Saved templates for the picker
-    api.get('/features/templates').then((r) => setTemplates(r.data.templates)).catch(() => {});
   }, []);
 
   // ── computed values ──
@@ -250,39 +243,12 @@ export default function TodayReport() {
 
         {/* ── Work Report textarea ── */}
         <Card title="Work Report">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Write one task per line.{' '}
-              <code className="bg-slate-100 dark:bg-slate-700 px-1 rounded">#</code> heading ·{' '}
-              <code className="bg-slate-100 dark:bg-slate-700 px-1 rounded">*</code> bullet · plain text = numbered.
-              Paste freely.
-            </p>
-            {templates.length > 0 && (
-              <button type="button" className={btnAltCls} onClick={() => setShowTemplates((v) => !v)}>
-                📋 Templates
-              </button>
-            )}
-          </div>
-
-          {/* Template picker */}
-          {showTemplates && (
-            <div className="mb-3 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden text-sm">
-              {templates.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className="w-full text-left px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-700 border-b border-slate-100 dark:border-slate-700 last:border-0"
-                  onClick={() => {
-                    setMainText((prev) => (prev.trim() ? prev.trimEnd() + '\n\n' + t.content : t.content));
-                    setShowTemplates(false);
-                  }}
-                >
-                  <div className="font-semibold">{t.name} {!t.user_id && <span className="text-xs text-blue-500 ml-1">[global]</span>}</div>
-                  <div className="text-xs text-slate-400 mt-0.5 truncate">{t.content.split('\n')[0]}</div>
-                </button>
-              ))}
-            </div>
-          )}
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-2">
+            Write one task per line.{' '}
+            <code className="bg-slate-100 dark:bg-slate-700 px-1 rounded">#</code> heading ·{' '}
+            <code className="bg-slate-100 dark:bg-slate-700 px-1 rounded">*</code> bullet · plain text = numbered.
+            Paste freely.
+          </p>
 
           <textarea
             className={`${inputCls} resize-none font-mono text-sm leading-relaxed`}
