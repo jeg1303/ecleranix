@@ -26,7 +26,7 @@
 # service. Placed before the SPA fallback so API paths are never swallowed.
 [[redirects]]
   from = "/api/*"
-  to = "$API_ORIGIN/api/:splat"
+  to = "https://ecleranix-3.onrender.com/api/:splat"
   status = 200
   force = true
 
